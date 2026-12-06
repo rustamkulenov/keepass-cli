@@ -14,6 +14,6 @@
    limitations under the License.
 */
 
-pub mod kdf;
-pub mod hmac_block_stream;
 pub mod ciphers;
+pub mod hmac_block_stream;
+pub mod kdf;

@@ -20,8 +20,8 @@ use hmac_sha256::*;
 use std::collections::HashMap;
 use std::convert::Into;
 use std::io;
-use std::io::prelude::*;
 use std::io::ErrorKind;
+use std::io::prelude::*;
 
 use super::consts::*;
 use super::crypt::ciphers::AES256Cipher;
@@ -210,7 +210,11 @@ impl KdbxReader {
 
     // Bytes 8-9: LE WORD, file version (minor)
     // Bytes 10-11: LE WORD, file version (major)
-    pub fn read_file_version(buf: &[u8], idx: &mut usize, header: &mut KdbxHeader) -> io::Result<()> {
+    pub fn read_file_version(
+        buf: &[u8],
+        idx: &mut usize,
+        header: &mut KdbxHeader,
+    ) -> io::Result<()> {
         let version_minor = LittleEndian::read_u16(&buf[*idx..*idx + 2]);
         let version_major = LittleEndian::read_u16(&buf[*idx + 2..*idx + 4]);
         *idx += 4;
@@ -284,7 +288,12 @@ impl KdbxReader {
         Ok((field_id.into(), data_len))
     }
 
-    pub fn read_and_check_header(buf: &Vec<u8>, idx: &mut usize, header: &mut KdbxHeader, password: &str) -> io::Result<CompositeKey<PasswordKey>> {
+    pub fn read_and_check_header(
+        buf: &Vec<u8>,
+        idx: &mut usize,
+        header: &mut KdbxHeader,
+        password: &str,
+    ) -> io::Result<CompositeKey<PasswordKey>> {
         KdbxReader::read_base_signature(buf, idx)?;
         KdbxReader::read_version_signature(buf, idx, header)?;
         KdbxReader::read_file_version(buf, idx, header)?;
@@ -300,5 +309,4 @@ impl KdbxReader {
         KdbxReader::check_hmac256hash(buf, idx, &composite_key)?;
         Ok(composite_key)
     }
-    
 }

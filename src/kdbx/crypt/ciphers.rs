@@ -6,12 +6,13 @@ https://github.com/sseemayer/keepass-rs/blob/master/src/crypt/ciphers.rs
 use crate::kdbx::result::{CryptoError, DatabaseIntegrityError, Error, Result};
 
 use aes::Aes256;
-use block_modes::{block_padding::Pkcs7, BlockMode, Cbc};
-use cipher::{generic_array::GenericArray, StreamCipher};
-use salsa20::{cipher::NewCipher, Salsa20};
+use block_modes::{BlockMode, Cbc, block_padding::Pkcs7};
+use cipher::{StreamCipher, generic_array::GenericArray};
+use salsa20::{Salsa20, cipher::NewCipher};
 use sha2::Digest;
 
 pub(crate) trait Cipher {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>>;
     fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>>;
 }
 
@@ -31,6 +32,17 @@ impl AES256Cipher {
 }
 
 impl Cipher for AES256Cipher {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>> {
+        let cipher = Aes256Cbc::new_from_slices(&self.key, &self.iv)
+            .map_err(|e| Error::from(DatabaseIntegrityError::from(CryptoError::from(e))))?;
+        let mut buf = plaintext.to_vec();
+        buf.resize(((plaintext.len() / 16) + 1) * 16, 0);
+        cipher
+            .encrypt(&mut buf, plaintext.len())
+            .map_err(|e| Error::from(DatabaseIntegrityError::from(CryptoError::from(e))))?;
+        Ok(buf)
+    }
+
     fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>> {
         let cipher = Aes256Cbc::new_from_slices(&self.key, &self.iv)
             .map_err(|e| Error::from(DatabaseIntegrityError::from(CryptoError::from(e))))?;
@@ -60,6 +72,17 @@ impl TwofishCipher {
 }
 
 impl Cipher for TwofishCipher {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>> {
+        let cipher = Cbc::<twofish::Twofish, Pkcs7>::new_from_slices(&self.key, &self.iv)
+            .map_err(|e| Error::from(DatabaseIntegrityError::from(CryptoError::from(e))))?;
+        let mut buf = plaintext.to_vec();
+        buf.resize(((plaintext.len() / 16) + 1) * 16, 0);
+        cipher
+            .encrypt(&mut buf, plaintext.len())
+            .map_err(|e| Error::from(DatabaseIntegrityError::from(CryptoError::from(e))))?;
+        Ok(buf)
+    }
+
     fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>> {
         let cipher = TwofishCbc::new_from_slices(&self.key, &self.iv)
             .map_err(|e| Error::from(DatabaseIntegrityError::from(CryptoError::from(e))))?;
@@ -89,6 +112,12 @@ impl Salsa20Cipher {
 }
 
 impl Cipher for Salsa20Cipher {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>> {
+        let mut buffer = Vec::from(plaintext);
+        self.cipher.apply_keystream(&mut buffer);
+        Ok(buffer)
+    }
+
     fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>> {
         let mut buffer = Vec::from(ciphertext);
         self.cipher.apply_keystream(&mut buffer);
@@ -123,6 +152,12 @@ impl ChaCha20Cipher {
 }
 
 impl Cipher for ChaCha20Cipher {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>> {
+        let mut buffer = Vec::from(plaintext);
+        self.cipher.apply_keystream(&mut buffer);
+        Ok(buffer)
+    }
+
     fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>> {
         let mut buffer = Vec::from(ciphertext);
         self.cipher.apply_keystream(&mut buffer);
@@ -137,6 +172,10 @@ impl PlainCipher {
     }
 }
 impl Cipher for PlainCipher {
+    fn encrypt(&mut self, plaintext: &[u8]) -> Result<Vec<u8>> {
+        Ok(Vec::from(plaintext))
+    }
+
     fn decrypt(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>> {
         Ok(Vec::from(ciphertext))
     }

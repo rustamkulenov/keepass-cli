@@ -273,7 +273,10 @@ mod test {
 
         // Expectations
 
-        assert!(idx == 2 + 1 + 4 + 1 + 4 + 8 + 1, "Unexpected written data size");
+        assert!(
+            idx == 2 + 1 + 4 + 1 + 4 + 8 + 1,
+            "Unexpected written data size"
+        );
         assert!(kdf.data.contains_key("R"), "Expected R key not found");
     }
 

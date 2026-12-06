@@ -33,8 +33,7 @@ pub const KDF_SEED_KEY: &str = "S";
 pub const KDF_ROUNDS_KEY: &str = "R";
 
 #[repr(u8)]
-#[derive(PartialEq, PartialOrd, Eq, Hash)]
-#[derive(Debug)]
+#[derive(PartialEq, PartialOrd, Eq, Hash, Debug)]
 pub enum HeaderFieldId {
     EndOfHeader = 0,
     Comment = 1,

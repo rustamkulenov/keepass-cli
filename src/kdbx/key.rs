@@ -16,7 +16,7 @@
 
 use core::panic;
 
-use cipher::generic_array::{typenum::U32, typenum::U64, GenericArray};
+use cipher::generic_array::{GenericArray, typenum::U32, typenum::U64};
 use hmac_sha256::*;
 use sha2::{Digest, Sha256, Sha512};
 

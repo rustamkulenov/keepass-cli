@@ -15,12 +15,12 @@
 */
 
 pub mod consts;
-pub mod key;
+pub mod content;
+pub mod crypt;
+pub mod decompress;
 pub mod kdbx_header;
 pub mod kdbx_reader;
 pub mod kdbx_writer;
+pub mod key;
 pub mod result;
 pub mod variant_dictionary;
-pub mod decompress;
-pub mod crypt;
-pub mod content;

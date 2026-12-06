@@ -5,13 +5,13 @@ https://github.com/sseemayer/keepass-rs/blob/master/src/crypt/kdf.rs
 
 use crate::kdbx::result::{CryptoError, DatabaseIntegrityError, Error, Result};
 use aes::Aes256;
-use cipher::generic_array::{typenum::U32, GenericArray};
+use cipher::generic_array::{GenericArray, typenum::U32};
 use cipher::{BlockEncrypt, NewBlockCipher};
 use sha2::{Digest, Sha256};
 
 pub(crate) trait Kdf {
     fn transform_key(&self, composite_key: &GenericArray<u8, U32>)
-        -> Result<GenericArray<u8, U32>>;
+    -> Result<GenericArray<u8, U32>>;
 }
 
 pub struct AesKdf<'a> {

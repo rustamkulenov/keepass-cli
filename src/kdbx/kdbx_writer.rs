@@ -1,11 +1,12 @@
 use std::io::Write;
 
 use byteorder::{ByteOrder, LittleEndian};
-use hmac_sha256::{Hash, HMAC};
+use hmac_sha256::{HMAC, Hash};
 use rand::Rng;
 
 use super::consts::*;
-use super::crypt::ciphers::Cipher;
+use super::crypt::ciphers::{AES256Cipher, Cipher};
+use super::crypt::hmac_block_stream;
 use super::decompress::Decompress;
 use super::key::{CompositeKey, Key, PasswordKey};
 use super::result::Result;
@@ -28,12 +29,47 @@ impl KdbxWriter {
         let mut idx: usize = 0;
 
         // Write header
-        Self::write_header_with_crc(&mut buf, idx, password);
+        let (_master_seed, _seed, iv, composite_key, header_len) =
+            Self::write_header_with_crc_and_compression(
+                &mut buf,
+                idx,
+                password,
+                compression.is_compressed(),
+            );
         // Flush buffer to output stream
-        stream.write_all(&mut buf)?;
+        stream.write_all(&buf[..header_len])?;
 
-        // Write payload
-        //TODO
+        let mut inner_payload = Vec::new();
+        let mut protected_stream_key = [0u8; 32];
+        rand::thread_rng().fill(&mut protected_stream_key);
+        inner_payload.push(HeaderFieldId::ProtectedStreamKey as u8);
+        inner_payload.extend_from_slice(&32u32.to_le_bytes());
+        inner_payload.extend_from_slice(&protected_stream_key);
+        let mut stream_start_bytes = [0u8; 32];
+        rand::thread_rng().fill(&mut stream_start_bytes);
+        inner_payload.push(HeaderFieldId::StreamStartBytes as u8);
+        inner_payload.extend_from_slice(&32u32.to_le_bytes());
+        inner_payload.extend_from_slice(&stream_start_bytes);
+        inner_payload.push(HeaderFieldId::InnerRandomStreamID as u8);
+        inner_payload.extend_from_slice(&4u32.to_le_bytes());
+        inner_payload.extend_from_slice(&1u32.to_le_bytes());
+        inner_payload.push(HeaderFieldId::EndOfHeader as u8);
+        inner_payload.extend_from_slice(&4u32.to_le_bytes());
+        inner_payload.extend_from_slice(&[0xd, 0xa, 0xd, 0xa]);
+
+        let mut xml = Vec::new();
+        payload
+            .write_to(&mut xml)
+            .expect("failed to serialize KDBX XML payload");
+        inner_payload.extend_from_slice(&xml);
+        let payload_compressed = compression.compress(&inner_payload)?;
+        let mut aes = AES256Cipher::new(composite_key.master_key().as_slice(), &iv)?;
+        let payload_encrypted = aes.encrypt(&payload_compressed)?;
+        let payload_block_stream = hmac_block_stream::write_hmac_block_stream(
+            &payload_encrypted,
+            &composite_key.payload_hmac_key(),
+        )?;
+        stream.write_all(&payload_block_stream)?;
 
         Ok(())
     }
@@ -76,7 +112,20 @@ impl KdbxWriter {
         *idx += 4;
     }
 
-    fn write_header_with_crc(buf: &mut [u8; 1024], mut idx: usize, password: &str) {
+    fn write_header_with_crc(
+        buf: &mut [u8; 1024],
+        mut idx: usize,
+        password: &str,
+    ) -> (Vec<u8>, Vec<u8>, Vec<u8>, CompositeKey<PasswordKey>, usize) {
+        Self::write_header_with_crc_and_compression(buf, idx, password, false)
+    }
+
+    fn write_header_with_crc_and_compression(
+        buf: &mut [u8; 1024],
+        mut idx: usize,
+        password: &str,
+        compressed: bool,
+    ) -> (Vec<u8>, Vec<u8>, Vec<u8>, CompositeKey<PasswordKey>, usize) {
         // Write header's signature and versions
         KdbxWriter::write_base_signature(buf, &mut idx);
         KdbxWriter::write_version_signature(buf, &mut idx);
@@ -88,6 +137,21 @@ impl KdbxWriter {
         rand::thread_rng().fill(&mut master_seed);
         buf[idx..idx + 32].copy_from_slice(&master_seed);
         idx += 32;
+
+        // Write AES cipher and no-compression flags
+        KdbxWriter::write_header_field_prefix(buf, &mut idx, HeaderFieldId::CipherID, 16);
+        buf[idx..idx + 16].copy_from_slice(&CIPHERSUITE_AES256);
+        idx += 16;
+        KdbxWriter::write_header_field_prefix(buf, &mut idx, HeaderFieldId::CompressionFlags, 4);
+        LittleEndian::write_u32(&mut buf[idx..idx + 4], if compressed { 1 } else { 0 });
+        idx += 4;
+
+        // Write encryption IV
+        let mut iv = [0u8; 16];
+        rand::thread_rng().fill(&mut iv);
+        KdbxWriter::write_header_field_prefix(buf, &mut idx, HeaderFieldId::EncryptionIV, 16);
+        buf[idx..idx + 16].copy_from_slice(&iv);
+        idx += 16;
 
         // Write KDF header
         KdbxWriter::write_header_field_prefix(buf, &mut idx, HeaderFieldId::KdfParameters, 0);
@@ -123,6 +187,13 @@ impl KdbxWriter {
         composite_key.transform();
 
         KdbxWriter::write_SHA_HMAC(buf, &mut idx, &composite_key);
+        (
+            master_seed.to_vec(),
+            seed.to_vec(),
+            iv.to_vec(),
+            composite_key,
+            idx,
+        )
     }
 }
 
@@ -131,7 +202,8 @@ mod tests {
     use crate::kdbx::{
         consts::{FILE_FORMAT_4, VER_SIGNATURE_2XPOST},
         kdbx_header::KdbxHeader,
-        kdbx_reader::KdbxReader, kdbx_writer::ROUNDS,
+        kdbx_reader::KdbxReader,
+        kdbx_writer::ROUNDS,
     };
 
     use super::KdbxWriter;
@@ -194,7 +266,9 @@ mod tests {
             master_seed: Vec::with_capacity(32),
             iv: Vec::with_capacity(32),
         };
-        let composite_key = KdbxReader::read_and_check_header(&Vec::from(buf), &mut idx, &mut header, password).unwrap();
+        let composite_key =
+            KdbxReader::read_and_check_header(&Vec::from(buf), &mut idx, &mut header, password)
+                .unwrap();
         println!("{:?}", composite_key);
         assert_eq!(composite_key.rounds, ROUNDS); // Hardcoded value in Writer
         // Assert: no errors when reading header

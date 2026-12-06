@@ -1,5 +1,5 @@
 /*
-    Based on 
+    Based on
     https://github.com/sseemayer/keepass-rs/blob/master/src/result.rs
 */
 pub type Result<T> = std::result::Result<T, Error>;
@@ -202,8 +202,14 @@ impl std::fmt::Display for DatabaseIntegrityError {
                         value_type
                     )
                 }
-                DatabaseIntegrityError::InvalidKDBFieldLength { field_type, field_size, expected_field_size } =>
-                    format!("Encountered a field with an invalid size: expected {}, got {} for field type {}", expected_field_size, field_size, field_type),
+                DatabaseIntegrityError::InvalidKDBFieldLength {
+                    field_type,
+                    field_size,
+                    expected_field_size,
+                } => format!(
+                    "Encountered a field with an invalid size: expected {}, got {} for field type {}",
+                    expected_field_size, field_size, field_type
+                ),
                 DatabaseIntegrityError::InvalidKDBGroupFieldType { field_type } =>
                     format!("Encountered an invalid group field type: {}", field_type),
                 DatabaseIntegrityError::InvalidKDBEntryFieldType { field_type } =>

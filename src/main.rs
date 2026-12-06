@@ -231,7 +231,6 @@ mod tests {
         let _ = KdbxReader::read_from(&mut file, PASSWORD).unwrap();
     }
 
-    #[ignore = "Writer is not iplemented yet"]
     #[test]
     fn writer_and_reader_test() {
         let mut stream = <Vec<u8>>::with_capacity(1024 * 1024 * 10);

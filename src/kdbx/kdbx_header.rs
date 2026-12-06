@@ -6,4 +6,3 @@ pub struct KdbxHeader {
     pub iv: Vec<u8>,
     pub compressed: bool,
 }
-
