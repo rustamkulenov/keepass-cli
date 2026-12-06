@@ -26,12 +26,14 @@ Where it can be used:
 
 ## Build and Run
 
-When built with the folowing flags and in release mode the application will provide the best performance for calculating AES256.
+Requires Rust 1.85 or newer (Rust 2024 edition).
+
+When built with the following flags and in release mode, the application will provide the best performance for calculating AES256.
 
 ### Bulding and running with Cargo:
 ```bash
+$ rustc --version
 $ cargo --version
-cargo 1.55.0 (32da73ab1 2021-08-23)
 $ RUSTFLAGS="-C target-cpu=native" cargo build --release
 $ cargo run --release -- -f testfiles/AES-256-KDF-zip-Q12345.kdbx -p Q12345
 ```
