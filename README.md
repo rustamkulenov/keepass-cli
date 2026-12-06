@@ -30,6 +30,8 @@ Requires Rust 1.85 or newer (Rust 2024 edition).
 
 When built with the following flags and in release mode, the application will provide the best performance for calculating AES256.
 
+Passwords can be supplied with `--password <value>`, read from the first line of stdin with `--password --`, or read from `KEEPASS_CLI_PASSWORD` when `--password` is omitted. An explicit command-line password takes precedence over the environment variable.
+
 ### Bulding and running with Cargo:
 ```bash
 $ rustc --version
@@ -68,7 +70,7 @@ Usage:
 ```bash
 $ cargo run --release -- --help
 USAGE:
-    keepass-cli --file <file> --password <password>
+    keepass-cli --file <file> [--password <password>]
 
 FLAGS:
     -h, --help       Prints help information
@@ -76,7 +78,10 @@ FLAGS:
 
 OPTIONS:
     -f, --file <file>            
-    -p, --password <password> 
+    -p, --password <password>    Use -- to read one line from stdin
+
+Environment:
+    KEEPASS_CLI_PASSWORD         Password used when --password is omitted
 ```
 ## KDBX4 file format
 
